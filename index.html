@@ -112,7 +112,7 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
 .pick button.txt{padding:3px 14px}
 .pick button.on{border-color:var(--primary);background:var(--primary-2)}
 .pick .av{width:32px;height:32px;font-size:13px}
-.sw{width:36px;height:36px;border-radius:50%;border:3px solid transparent;box-shadow:inset 0 0 0 2px rgba(255,255,255,.6)}
+.sw{width:36px;height:36px;flex:0 0 36px!important;padding:0;border-radius:50%;border:3px solid transparent;box-shadow:inset 0 0 0 2px rgba(255,255,255,.6)}
 .sw.on{border-color:var(--text)}
 .err{color:var(--danger);font-size:14px;min-height:20px;margin:0}
 
@@ -292,6 +292,7 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
 /* ================= Utilidades ================= */
 const KEY='nido-v1';
 const COLORS=['#4a7fd4','#e0703c','#8c6bd1','#2f9e7a','#d4568e','#c9a227','#4f97a8','#7d8590'];
+const COLOR_NOM=['Azul','Naranja','Morado','Verde','Rosado','Amarillo','Celeste','Gris'];
 const uid=()=>Math.random().toString(36).slice(2,10);
 const pad=n=>String(n).padStart(2,'0');
 const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
@@ -300,6 +301,7 @@ const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
 const monday=d=>{const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());return addDays(x,-((x.getDay()+6)%7))};
 const monto=v=>Math.round(+String(v??"").replace(/[^\d]/g,"")||0);
 const decimal=v=>+String(v??"").replace(",",".").replace(/[^\d.]/g,"")||0;
+const fmtPct=n=>String(n).replace('.',',');
 const clp=n=>'$'+Math.round(n).toLocaleString('es-CL');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const cap=s=>s?s[0].toUpperCase()+s.slice(1):s;
@@ -394,10 +396,10 @@ function crearEjemplo(){
   S.ejemplo=true;
 }
 function crearVacio(nombre){
-  const seg=S&&S.seg, pref=S&&S.pref, versos=S&&S.versos, vm=S&&S.versoModo;
+  const seg=S&&S.seg, pref=S&&S.pref, versos=S&&S.versos, vm=S&&S.versoModo, mp=S&&S.mp;
   S={profiles:[{id:uid(),name:nombre||'Yo',color:COLORS[3],kid:false}],events:[],chores:[],moves:[],done:{},meals:{},
      lists:[{id:uid(),name:'Supermercado',emoji:'🛒',items:[]}],ejemplo:false,reward:null};
-  if(seg) S.seg=seg; if(pref) S.pref=pref; if(versos){S.versos=versos;S.versoModo=vm}
+  if(seg) S.seg=seg; if(pref) S.pref=pref; if(versos){S.versos=versos;S.versoModo=vm} if(mp) S.mp=mp;
   normalizar();
 }
 /* Completa campos que faltan (datos de versiones anteriores) */
@@ -650,7 +652,7 @@ addEventListener('resize',()=>{clearTimeout(window._rz);window._rz=setTimeout(()
 
 /* ================= Calendario: lógica ================= */
 function ocurre(e,k){
-  if(k<e.date) return false; if(k===e.date) return true;
+  if(k<e.date) return false; if(e.skip&&e.skip.includes(k)) return false; if(k===e.date) return true;
   const r=e.repeat||'no'; if(r==='no') return false;
   const a=parse(e.date), b=parse(k);
   if(r==='diaria') return true;
@@ -667,9 +669,10 @@ function eventosDel(k){
       ev.push({id:'cumple-'+p.id,title:`Cumpleaños de ${p.name}${edad>0&&edad<120?` (${edad})`:''}`,allDay:true,who:[p.id],cumple:true})}});
   return ev.sort((a,b)=>(a.allDay?'':a.start||'').localeCompare(b.allDay?'':b.start||''));
 }
-const colorEv=e=>{const p=prof(e.who[0]);return p?p.color:'#7d8590'};
+const quien=e=>e.who.length?e.who.map(prof).filter(Boolean):S.profiles;
+const colorEv=e=>{const p=e.who.length?prof(e.who[0]):null;return p?p.color:'#2f7d6d'};
 function filaEvento(e,k){
-  const c=colorEv(e), ps=e.who.map(prof).filter(Boolean);
+  const c=colorEv(e), ps=quien(e);
   return `<button class="evr" data-ev="${e.id}" data-k="${k}" style="--c:${c}">
     <span class="hh num">${e.allDay?'<span class="muted" style="font-size:12px">Todo el día</span>':esc(e.start)}</span>
     <span class="tt"><b>${e.cumple?'🎂 ':''}${esc(e.title)}</b><small>${e.repeat&&e.repeat!=='no'?ic('repeat')+' '+REPITE.find(r=>r[0]===e.repeat)[1]:(e.allDay?'':esc(e.start)+(e.end?' – '+esc(e.end):''))}</small></span>
@@ -677,7 +680,7 @@ function filaEvento(e,k){
 }
 function conectarEventos(root){root.querySelectorAll('[data-ev]').forEach(b=>b.onclick=()=>{
   const id=b.dataset.ev; if(id.startsWith('cumple-')){ir('familia');return}
-  formEvento(S.events.find(e=>e.id===id))})}
+  formEvento(S.events.find(e=>e.id===id),b.dataset.k)})}
 
 /* ================= Versículos (NBLA por defecto) ================= */
 /* Citas sugeridas sobre hogar, trabajo, administración, generosidad y familia.
@@ -840,9 +843,9 @@ function verDia(k){
     ${evs.map(e=>filaEvento(e,k)).join('')}
     <div class="acts"><button class="btn sec" data-c>Cerrar</button><button class="btn" data-a>${ic('plus')} Evento</button></div>`,
   d=>{d.querySelector('[data-c]').onclick=closeDialog;d.querySelector('[data-a]').onclick=()=>formEvento({date:k});
-    d.querySelectorAll('[data-ev]').forEach(b=>b.onclick=()=>{if(b.dataset.ev.startsWith('cumple-')){closeDialog();ir('familia')}else formEvento(S.events.find(e=>e.id===b.dataset.ev))})});
+    d.querySelectorAll('[data-ev]').forEach(b=>b.onclick=()=>{if(b.dataset.ev.startsWith('cumple-')){closeDialog();ir('familia')}else formEvento(S.events.find(e=>e.id===b.dataset.ev),k)})});
 }
-function formEvento(ev){
+function formEvento(ev,dia){
   const nuevo=!ev.id; const e=Object.assign({title:'',start:'09:00',end:'10:00',allDay:false,who:[],repeat:'no',nota:''},ev);
   openDialog(`<h3 id="dlg-t">${nuevo?'Nuevo evento':'Editar evento'}</h3>
     <label class="f">Título<input id="ti" value="${esc(e.title)}" placeholder="Ej: Hora al doctor" autofocus></label>
@@ -850,7 +853,7 @@ function formEvento(ev){
       <label class="f" style="flex:1;min-width:150px">Repetir<select id="rp">${REPITE.map(([v,l])=>`<option value="${v}" ${e.repeat===v?'selected':''}>${l}</option>`).join('')}</select></label></div>
     <label class="check"><input id="ad" type="checkbox" ${e.allDay?'checked':''}> Todo el día</label>
     <div class="row" id="hrs" style="gap:12px"><label class="f" style="flex:1">Desde<input id="st" type="time" value="${e.start||'09:00'}"></label><label class="f" style="flex:1">Hasta<input id="en" type="time" value="${e.end||'10:00'}"></label></div>
-    <div class="f">¿Para quién?<div class="pick">${S.profiles.map(p=>`<button type="button" data-p="${p.id}" class="${e.who.includes(p.id)?'on':''}" aria-pressed="${e.who.includes(p.id)}">${avatar(p)}${esc(p.name)}</button>`).join('')}</div><small class="muted" style="font-weight:400">Si no eliges a nadie, es para toda la familia.</small></div>
+    <div class="f">¿Para quién?<div class="pick">${S.profiles.map(p=>`<button type="button" data-p="${p.id}" class="${e.who.includes(p.id)?'on':''}" aria-pressed="${e.who.includes(p.id)}">${avatar(p)}${esc(p.name)}</button>`).join('')}</div><small class="muted" style="font-weight:400">Si no eliges a nadie, es para toda la familia (también para quienes se sumen después).</small></div>
     <label class="f">Nota (opcional)<textarea id="no" rows="2">${esc(e.nota||'')}</textarea></label>
     <p class="err" id="er"></p>
     <div class="acts">${nuevo?'':`<button class="btn ghost izq" data-del style="color:var(--danger)">${ic('trash')} Borrar</button>`}<button class="btn sec" data-c>Cancelar</button><button class="btn" data-ok>Guardar</button></div>`,
@@ -859,13 +862,20 @@ function formEvento(ev){
     d.querySelector('#ad').onchange=hrs;
     d.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{const on=!who.has(b.dataset.p);on?who.add(b.dataset.p):who.delete(b.dataset.p);b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});
     d.querySelector('[data-c]').onclick=closeDialog;
-    if(!nuevo) d.querySelector('[data-del]').onclick=()=>{const snap=snapshot();S.events=S.events.filter(x=>x.id!==e.id);save();closeDialog();render();toast(`Evento “${esc(e.title)}” borrado`,{deshacer:()=>restore(snap)})};
+    const borrarTodo=()=>{const snap=snapshot();S.events=S.events.filter(x=>x.id!==e.id);save();closeDialog();render();toast(`Evento “${esc(e.title)}” borrado`,{deshacer:()=>restore(snap)})};
+    if(!nuevo) d.querySelector('[data-del]').onclick=()=>{
+      if(e.repeat==='no'||!dia){borrarTodo();return}
+      openDialog(`<h3 id="dlg-t">¿Qué quieres borrar?</h3><p class="lead">“${esc(e.title)}” se repite. Puedes quitar solo un día o el evento completo.</p>
+        <div class="acts"><button class="btn sec" data-uno>Solo el ${fCorta(dia)}</button><button class="btn danger" data-todo>Todos los días</button></div>`,
+        x=>{x.querySelector('[data-todo]').onclick=borrarTodo;
+          x.querySelector('[data-uno]').onclick=()=>{const snap=snapshot();const o=S.events.find(y=>y.id===e.id);o.skip=(o.skip||[]).concat(dia);save();closeDialog();render();toast(`Quitado solo el ${fCorta(dia)}`,{deshacer:()=>restore(snap)})}});
+    };
     d.querySelector('[data-ok]').onclick=()=>{
       const title=d.querySelector('#ti').value.trim(), date=d.querySelector('#da').value, st=d.querySelector('#st').value, en=d.querySelector('#en').value, ad=d.querySelector('#ad').checked;
       if(!title){d.querySelector('#er').textContent='Escribe un título.';d.querySelector('#ti').focus();return}
       if(!date){d.querySelector('#er').textContent='Elige una fecha.';return}
       if(!ad&&en&&st&&en<st){d.querySelector('#er').textContent='La hora de término es anterior a la de inicio.';return}
-      const n={id:e.id||uid(),title,date,allDay:ad,start:st,end:en,repeat:d.querySelector('#rp').value,nota:d.querySelector('#no').value.trim(),who:who.size?[...who]:S.profiles.map(p=>p.id)};
+      const n={id:e.id||uid(),title,date,allDay:ad,start:st,end:en,repeat:d.querySelector('#rp').value,nota:d.querySelector('#no').value.trim(),who:[...who]};
       S.events=S.events.filter(x=>x.id!==n.id).concat(n);save();closeDialog();render();toast(nuevo?'Evento agregado':'Evento actualizado');
     };
   });
@@ -1095,8 +1105,8 @@ function formCierre(k){
       if(ga>g){er.textContent=`No alcanza: en Gastar hay ${clp(g)}.`;return}
       if(ca>c){er.textContent=`No alcanza: en Compartir hay ${clp(c)}.`;return}
       const snap=snapshot(); let premio=false;
-      if(ga>0){k.jars.gastar-=ga;addMove(k,'Gastó: '+(d.querySelector('#gd').value.trim()||'compras del mes'),-ga,'gastar','cierre');k.ahorroDesde=hoyK();k.hitos=[]}
-      if(ca>0){k.jars.compartir-=ca;const q=d.querySelector('#cd').value.trim()||'compartir';addMove(k,'Compartió: '+q,-ca,'compartir','cierre');premio=addSemillas(k,S.mp.compartir,'Compartiste: '+q)}
+      if(ga>0){k.jars.gastar-=ga;addMove(k,(t=>t?'Gastó: '+t:'Gastos del mes')(d.querySelector('#gd').value.trim()),-ga,'gastar','cierre');k.ahorroDesde=hoyK();k.hitos=[]}
+      if(ca>0){k.jars.compartir-=ca;const q=d.querySelector('#cd').value.trim();addMove(k,q?'Compartió: '+q:'Compartió dinero',-ca,'compartir','cierre');premio=addSemillas(k,S.mp.compartir,q?'Compartiste: '+q:'Compartiste')}
       k.ultimoCierre=hoyK(); save(); closeDialog(); render();
       if(premio) celebrar('¡Lo lograron juntos!',`Premio: ${S.reward.name}`);
       else if(ca>0) celebrar(`¡Gracias por compartir, ${k.name}!`,`Ganaste ${S.mp.compartir} ${S.pts.name.toLowerCase()} ${S.pts.emoji}`);
@@ -1117,7 +1127,7 @@ VIEWS.mesada=function(){
     return `<section class="kid" aria-label="Mesada de ${esc(k.name)}"><div class="kh" style="background:${SOFT(k.color)}">${avatar(k,52)}<div style="flex:1"><div class="nm">${esc(k.name)}</div><div class="sub">Total en su alcancía</div></div><b class="num" style="font-size:24px">${clp(total(k))}</b></div>
       <button class="btn" data-inc="${k.id}">${ic('plus')} Registrar ingreso</button>
       <div class="jars">${JARS.map(([j,l,e,c])=>`<div class="jar"><span class="je" aria-hidden="true">${e}</span><span>${l} <span class="muted">${k.split[j]}%</span></span><b class="num">${clp(k.jars[j])}</b><div class="bar" style="height:6px"><i style="width:${total(k)?k.jars[j]/total(k)*100:0}%;background:${c}"></i></div></div>`).join('')}</div>
-      <div class="box"><div class="row" style="flex-wrap:nowrap"><span style="font-size:26px">🌱</span><div style="flex:1"><b>Inversión: ${esc(k.investName)}</b><div class="sub">Rinde ${k.interest}% al mes</div></div><b class="num">${clp(k.jars.invertir)}</b></div>
+      <div class="box"><div class="row" style="flex-wrap:nowrap"><span style="font-size:26px">🌱</span><div style="flex:1"><b>Inversión: ${esc(k.investName)}</b><div class="sub">Rinde ${fmtPct(k.interest)}% al mes</div></div><b class="num">${clp(k.jars.invertir)}</b></div>
         <div style="font-size:14px;margin-top:8px">Si no la tocas, en 12 meses tendrás <b class="num">${clp(en12)}</b>.</div>
         <button class="btn sec sm" data-rend="${k.id}" style="margin-top:10px" ${!pagado&&rend>0?'':'disabled'}>${pagado?'✓ Rendimiento del mes pagado':`Pagar rendimiento del mes · ${clp(rend)}`}</button></div>
       <div class="box"><div class="row"><b style="flex:1">Mis proyectos</b><button class="btn ghost sm" data-proj="${k.id}">${ic('plus')} Proyecto</button></div>
@@ -1136,7 +1146,7 @@ VIEWS.mesada=function(){
   V().querySelectorAll('[data-cierre]').forEach(b=>b.onclick=()=>adulto(()=>iniciarCierre(prof(b.dataset.cierre)),P));
   V().querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>adulto(()=>formMesada(prof(b.dataset.set)),P));
   V().querySelectorAll('[data-rend]').forEach(b=>b.onclick=()=>adulto(async()=>{const k=prof(b.dataset.rend),r=Math.round(k.jars.invertir*k.interest/100),mes=hoyK().slice(0,7);if(r<=0||k.lastInterest===mes)return;
-    if(await confirmar({titulo:`Rendimiento de ${k.name}`,texto:`${k.interest}% de ${clp(k.jars.invertir)} = <b>${clp(r)}</b>. Se suma a su inversión, y gana ${S.mp.rend} ${S.pts.name.toLowerCase()} ${S.pts.emoji} por invertir.`,ok:'Pagar rendimiento'})){k.jars.invertir+=r;k.lastInterest=mes;addMove(k,'Rendimiento: '+k.investName,r,'invertir','rendimiento');const pr=addSemillas(k,S.mp.rend,'Tu inversión creció');save();render();if(pr)celebrar('¡Lo lograron juntos!',`Premio: ${S.reward.name}`);toast(`+${clp(r)} a la inversión de ${esc(k.name)} y +${S.mp.rend} ${S.pts.emoji}`)}},P));
+    if(await confirmar({titulo:`Rendimiento de ${k.name}`,texto:`${fmtPct(k.interest)}% de ${clp(k.jars.invertir)} = <b>${clp(r)}</b>. Se suma a su inversión, y gana ${S.mp.rend} ${S.pts.name.toLowerCase()} ${S.pts.emoji} por invertir.`,ok:'Pagar rendimiento'})){k.jars.invertir+=r;k.lastInterest=mes;addMove(k,'Rendimiento: '+k.investName,r,'invertir','rendimiento');const pr=addSemillas(k,S.mp.rend,'Tu inversión creció');save();render();if(pr)celebrar('¡Lo lograron juntos!',`Premio: ${S.reward.name}`);toast(`+${clp(r)} a la inversión de ${esc(k.name)} y +${S.mp.rend} ${S.pts.emoji}`)}},P));
   V().querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>adulto(async()=>{const k=prof(b.dataset.buy),g=k.goal;
     if(await confirmar({titulo:`¿Comprar ${g.name}?`,texto:`Se usarán ${clp(g.target)} del frasco Gastar.`,ok:'Comprar'})){k.jars.gastar-=g.target;addMove(k,'Meta cumplida: '+g.name,-g.target,'gastar');k.goal=null;save();render();celebrar(`¡Felicitaciones, ${k.name}!`,'Cumpliste tu meta')}},P));
 };
@@ -1212,22 +1222,23 @@ function formPersona(p){
   const nuevo=!p.id; const x=Object.assign({name:'',color:COLORS[S.profiles.length%COLORS.length],kid:false,emoji:'',cumple:''},p);
   openDialog(`<h3 id="dlg-t">${nuevo?'Nuevo integrante':'Editar integrante'}</h3>
     <label class="f">Nombre<input id="nm" value="${esc(x.name)}" autofocus></label>
-    <div class="f">Color<div class="row">${COLORS.map(c=>`<button type="button" class="sw ${c===x.color?'on':''}" data-c="${c}" style="background:${c}" aria-label="Color"></button>`).join('')}</div></div>
+    <div class="f">Color<div class="row">${COLORS.map(c=>`<button type="button" class="sw ${c===x.color?'on':''}" data-col="${c}" aria-pressed="${c===x.color}" style="background:${c}" aria-label="Color ${COLOR_NOM[COLORS.indexOf(c)]}"></button>`).join('')}</div></div>
     <div class="f">Ícono (ayuda a los niños a encontrarse)<div class="pick">${EMOJIS_P.map(e=>`<button type="button" class="txt ${e===(x.emoji||'')?'on':''}" data-e="${e}" style="font-size:20px;padding:2px 10px">${e||'<span style="font-size:14px">Inicial</span>'}</button>`).join('')}</div></div>
-    <label class="f">Cumpleaños (opcional)<input id="cu" type="date" value="${esc(x.cumple||'')}"></label>
+    <label class="f">Cumpleaños (opcional)<input id="cu" type="date" max="${hoyK()}" value="${esc(x.cumple||'')}"></label>
     <label class="check"><input id="kd" type="checkbox" ${x.kid?'checked':''}> Es niño o niña (tiene tareas y mesada)</label>
     <div class="acts">${nuevo?'':`<button class="btn ghost izq" data-del style="color:var(--danger)">${ic('trash')} Borrar</button>`}<button class="btn sec" data-c>Cancelar</button><button class="btn" data-ok>Guardar</button></div>`,
   d=>{let color=x.color,emoji=x.emoji||'';
-    d.querySelectorAll('.sw').forEach(b=>b.onclick=()=>{color=b.dataset.c;d.querySelectorAll('.sw').forEach(y=>y.classList.toggle('on',y===b))});
+    d.querySelectorAll('.sw').forEach(b=>b.onclick=()=>{color=b.dataset.col;d.querySelectorAll('.sw').forEach(y=>y.classList.toggle('on',y===b))});
     d.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{emoji=b.dataset.e;d.querySelectorAll('[data-e]').forEach(y=>y.classList.toggle('on',y===b))});
     d.querySelector('[data-c]').onclick=closeDialog;
     if(!nuevo) d.querySelector('[data-del]').onclick=()=>{
       if(S.profiles.length<2){toast('Debe quedar al menos un integrante.');return}
       const snap=snapshot();S.profiles=S.profiles.filter(y=>y.id!==x.id);S.chores=S.chores.filter(c=>c.who!==x.id);
-      S.events.forEach(e=>{e.who=e.who.filter(w=>w!==x.id);if(!e.who.length)e.who=S.profiles.map(q=>q.id)});
+      S.events=S.events.filter(e=>!(e.who.length===1&&e.who[0]===x.id));S.events.forEach(e=>{e.who=e.who.filter(w=>w!==x.id)});
       save();closeDialog();render();toast(`${esc(x.name)} fue quitado de la familia`,{deshacer:()=>restore(snap)})};
     d.querySelector('[data-ok]').onclick=()=>{const name=d.querySelector('#nm').value.trim();if(!name){d.querySelector('#nm').focus();return}
-      const n={...x,id:x.id||uid(),name,color,emoji,cumple:d.querySelector('#cu').value,kid:d.querySelector('#kd').checked};
+      const cu=d.querySelector('#cu').value;if(cu&&cu>hoyK()){toast('El cumpleaños no puede ser una fecha futura.');return}
+      const n={...x,id:x.id||uid(),name,color,emoji,cumple:cu,kid:d.querySelector('#kd').checked};
       const i=S.profiles.findIndex(y=>y.id===n.id);i>=0?S.profiles[i]=n:S.profiles.push(n);ensureKid(n);save();closeDialog();render();toast(nuevo?`${esc(name)} se sumó a la familia`:'Cambios guardados')};
   });
 }
@@ -1283,7 +1294,7 @@ VIEWS.ajustes=function(){
   $('#exp').onclick=exportar;
   $('#imp').onchange=e=>{const f=e.target.files[0];if(f)importar(f);e.target.value=''};
   const m2=$('#mia2'); if(m2) m2.onclick=empezarMia;
-  $('#rst').onclick=async()=>{if(await confirmar({titulo:'¿Cargar el ejemplo?',texto:'Se reemplazará todo lo que hay en este dispositivo. Descarga antes una copia si quieres conservar tus datos.',ok:'Cargar ejemplo',peligro:true})){const seg=S.seg,pref=S.pref,vs=S.versos,vm=S.versoModo;crearEjemplo();S.seg=seg;S.pref=pref;S.versos=vs;S.versoModo=vm;save();ir('hoy')}};
+  $('#rst').onclick=async()=>{if(await confirmar({titulo:'¿Cargar el ejemplo?',texto:'Se reemplazará todo lo que hay en este dispositivo. Descarga antes una copia si quieres conservar tus datos.',ok:'Cargar ejemplo',peligro:true})){const seg=S.seg,pref=S.pref,vs=S.versos,vm=S.versoModo,mp=S.mp;crearEjemplo();S.seg=seg;S.pref=pref;S.versos=vs;S.versoModo=vm;S.mp=mp;save();ir('hoy')}};
 };
 function configurarPin(obligatorio){
   let primero=null,listo=false,code=null;
@@ -1305,10 +1316,16 @@ async function regenerarCodigo(){
   if(!await confirmar({titulo:'¿Crear un código nuevo?',texto:'El código anterior dejará de funcionar.',ok:'Crear código'}))return;
   const code=await guardarCodigo(); await mostrarCodigo(code); render();
 }
-function exportar(){
+async function exportar(){
   const datos={...S}; // el PIN se exporta cifrado (solo su huella)
+  const nombre=`nido-copia-${hoyK()}.json`;
   const blob=new Blob([JSON.stringify({app:'nido',version:1,fecha:new Date().toISOString(),datos},null,1)],{type:'application/json'});
-  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`nido-copia-${hoyK()}.json`;document.body.appendChild(a);a.click();
+  try{const file=new File([blob],nombre,{type:'application/json'});
+    if(isPhone()&&navigator.canShare&&navigator.canShare({files:[file]})){
+      await navigator.share({files:[file],title:'Copia de seguridad de Nido'});
+      S.ultimaCopia=new Date().toISOString();save();if(view==='hoy'||view==='ajustes')render();toast('Copia enviada ✅');return}
+  }catch(e){if(e&&e.name==='AbortError')return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=nombre;document.body.appendChild(a);a.click();
   setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);
   S.ultimaCopia=new Date().toISOString(); save(); if(view==='hoy'||view==='ajustes') render();
   toast('Copia descargada. Guárdala fuera del teléfono (correo, Drive o computador).');
