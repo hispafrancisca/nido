@@ -383,6 +383,9 @@ function seed(){
       {id:uid(),who:'p4',title:'Preparar la mochila',icon:'🎒',momento:'noche',freq:'diaria',points:1},
       {id:uid(),who:'p4',title:'Poner la mesa',icon:'🍽️',momento:'tarde',freq:'diaria',points:1},
       {id:uid(),who:'p4',title:'Regar las plantas',icon:'🪴',momento:'cualquiera',freq:'semanal',points:3},
+      {id:uid(),who:'p1',title:'Preparar el almuerzo',icon:'🥣',momento:'tarde',freq:'diaria',points:1},
+      {id:uid(),who:'p2',title:'Lavar la loza',icon:'🍽️',momento:'noche',freq:'diaria',points:1},
+      {id:uid(),who:'p2',title:'Limpiar el baño',icon:'🧽',momento:'cualquiera',freq:'semanal',points:3},
     ],
     moves:[], done:{}, meals:{},
     lists:[
@@ -446,8 +449,8 @@ function normalizar(){
   normalizarVersos();
 }
 function ensureKid(p){
-  if(!p.kid) return;
   if(p.points==null) p.points=0;
+  if(!p.kid) return;
   if(p.jars&&p.jars.ahorrar!=null){p.jars.invertir=(p.jars.invertir||0)+p.jars.ahorrar;delete p.jars.ahorrar}
   if(p.split&&p.split.ahorrar!=null){p.split.invertir=p.split.ahorrar;delete p.split.ahorrar}
   if(!p.split) p.split={gastar:50,invertir:40,compartir:10};
@@ -463,6 +466,7 @@ function ensureKid(p){
 const prof=id=>S.profiles.find(p=>p.id===id);
 const kids=()=>S.profiles.filter(p=>p.kid);
 const adults=()=>S.profiles.filter(p=>!p.kid);
+const todos=()=>[...kids(),...adults()]; // tareas del hogar: participa toda la familia
 function avatar(p,size){
   const st=`background:${p.color}${size?`;width:${size}px;height:${size}px;font-size:${Math.round(size*(p.emoji?.55:.42))}px`:''}`;
   return `<span class="av ${p.emoji?'e':''}" style="${st}" aria-hidden="true">${p.emoji?esc(p.emoji):esc((p.name||'?')[0])}</span>`;
@@ -789,9 +793,9 @@ VIEWS.hoy=function(){
       ${man.length?`<div class="grp" style="margin:12px 4px 8px">Mañana</div>${man.slice(0,3).map(e=>filaEvento(e,ymd(addDays(new Date(),1)))).join('')}`:''}
     </section>
     <section class="card"><div class="ch"><h2>${ic('home')} Cuidamos el hogar</h2><span class="sp"></span><button class="btn ghost sm" data-go="hogar">Ver todo</button></div>
-      ${kids().length?`<div class="kidsum">${kids().map(p=>{const cs=choresHoy(p),ok=cs.filter(c=>S.done[choreKey(c)]).length,pc=cs.length?Math.round(ok/cs.length*100):0,ra=racha(p);
+      ${todos().filter(p=>p.kid||choresHoy(p).length).length?`<div class="kidsum">${todos().filter(p=>p.kid||choresHoy(p).length).map(p=>{const cs=choresHoy(p),ok=cs.filter(c=>S.done[choreKey(c)]).length,pc=cs.length?Math.round(ok/cs.length*100):0,ra=racha(p);
         return `<button data-go="hogar"><span class="ring" style="--p:${pc};--c:${p.color}"><span>${avatar(p,44)}</span></span>${esc(p.name)}<small class="muted num">${ok}/${cs.length}${ra>1?` · 🔥${ra}`:''}</small></button>`}).join('')}</div>`
-        :'<div class="empty">Agrega a los niños en Familia</div>'}
+        :'<div class="empty">Asigna tareas del hogar a la familia</div>'}
       ${r?`<div class="box" style="margin-top:14px;display:flex;gap:12px;align-items:center"><span style="font-size:28px">${esc(r.emoji)}</span><div style="flex:1"><b style="font-size:14px">${esc(r.name)}</b><div class="bar" style="margin-top:6px"><i style="width:${Math.min(100,r.earned/r.target*100)}%;background:var(--gold)"></i></div></div><b class="num" style="font-size:14px">${S.pts.emoji} ${r.earned}/${r.target}</b></div>`:''}
     </section>
     <section class="card"><div class="ch"><h2>${ic('food')} Menú de hoy</h2><span class="sp"></span><button class="btn ghost sm" data-go="menu">Semana</button></div>
@@ -906,7 +910,7 @@ function racha(p){
   while(n<400&&full(d)){n++;d=addDays(d,-1)} return n;
 }
 VIEWS.hogar=function(){
-  const r=S.reward, ks=kids();
+  const r=S.reward, ks=todos();
   let h=`<div class="head"><div><h1>Cuidamos nuestro hogar</h1>${S.verse?versoHogar():''}</div><span class="sp"></span><button class="btn" id="addC">${ic('plus')}<span>Tarea</span></button></div>`;
   h+=`<section class="card" style="margin-bottom:16px">${r?`<div class="reward"><div class="em">${esc(r.emoji)}</div>
       <div style="flex:1;min-width:200px"><div class="sub">Premio familiar · todos suman ${S.pts.name.toLowerCase()}</div><b style="font-size:19px">${esc(r.name)}</b>
@@ -916,7 +920,7 @@ VIEWS.hogar=function(){
       <button class="ib" id="rw" aria-label="Editar premio">${ic('edit')}</button></div>`
     :`<div class="reward"><div class="em">🎁</div><div style="flex:1">Elijan en familia la próxima actividad de premio.</div><button class="btn" id="rw">Elegir premio</button></div>`}
     ${S.rewardsDone.length?`<div class="sub" style="margin-top:10px">Ya celebramos: ${S.rewardsDone.slice(-4).map(x=>esc(x.emoji+' '+x.name)).join(' · ')}</div>`:''}</section>`;
-  if(!ks.length){V().innerHTML=h+`<div class="card empty"><span class="big">👧👦</span>Marca a los niños en <b>Familia</b> para asignarles tareas.<br><br><button class="btn" data-go="familia">Ir a Familia</button></div>`;
+  if(!ks.length){V().innerHTML=h+`<div class="card empty"><span class="big">👧👦</span>Agrega a los integrantes en <b>Familia</b> para asignarles tareas.<br><br><button class="btn" data-go="familia">Ir a Familia</button></div>`;
     V().querySelector('[data-go]').onclick=()=>ir('familia');conectarHogar();return}
   h+=`<div class="kids">${ks.map(k=>{
     const cs=choresHoy(k), ok=cs.filter(c=>S.done[choreKey(c)]).length, ra=racha(k);
@@ -950,7 +954,7 @@ function toggleChore(id){
 }
 const ICONOS_T=['🛏️','🪥','🧸','🗑️','🎒','🍽️','🪴','🧺','🧹','🐶','📚','🚿','👕','🧽','🥣','✨'];
 function formTarea(c){
-  const nuevo=!c.id, ks=kids(); const x=Object.assign({title:'',who:ks[0]?.id,freq:'diaria',points:1,momento:'manana',icon:'✨'},c);
+  const nuevo=!c.id, ks=todos(); const x=Object.assign({title:'',who:ks[0]?.id,freq:'diaria',points:1,momento:'manana',icon:'✨'},c);
   openDialog(`<h3 id="dlg-t">${nuevo?'Nueva tarea':'Editar tarea'}</h3>
     <label class="f">Tarea<input id="ti" value="${esc(x.title)}" placeholder="Ej: Ordenar la pieza" autofocus></label>
     <div class="f">Ícono (ayuda a quienes aún no leen)<div class="pick" id="ics">${ICONOS_T.map(i=>`<button type="button" class="txt ${i===x.icon?'on':''}" data-i="${i}" style="font-size:22px;padding:2px 8px">${i}</button>`).join('')}</div></div>
@@ -1228,7 +1232,7 @@ function formMesada(k){
 VIEWS.familia=function(){
   V().innerHTML=`<div class="head"><h1>Familia</h1><span class="sp"></span><button class="btn" id="np">${ic('plus')}<span>Integrante</span></button></div>
   <div class="grid">${S.profiles.map(p=>`<button class="card" data-p="${p.id}" style="display:flex;align-items:center;gap:14px;text-align:left">${avatar(p,52)}
-    <span style="flex:1"><b style="font-size:18px">${esc(p.name)}</b><br><span class="sub">${p.kid?`Niño/a · ${S.pts.emoji} ${p.points} · 🐷 ${clp(total(p))}`:'Adulto/a'}${p.cumple?` · 🎂 ${parse(p.cumple).toLocaleDateString('es-CL',{day:'numeric',month:'long'})}`:''}</span></span>${ic('right','muted')}</button>`).join('')}</div>`;
+    <span style="flex:1"><b style="font-size:18px">${esc(p.name)}</b><br><span class="sub">${p.kid?`Niño/a · ${S.pts.emoji} ${p.points} · 🐷 ${clp(total(p))}`:`Adulto/a · ${S.pts.emoji} ${p.points||0}`}${p.cumple?` · 🎂 ${parse(p.cumple).toLocaleDateString('es-CL',{day:'numeric',month:'long'})}`:''}</span></span>${ic('right','muted')}</button>`).join('')}</div>`;
   $('#np').onclick=()=>adulto(()=>formPersona({}),'Agregar integrantes es solo para adultos.');
   V().querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>adulto(()=>formPersona(prof(b.dataset.p)),'Editar integrantes es solo para adultos.'));
 };
@@ -1240,7 +1244,7 @@ function formPersona(p){
     <div class="f">Color<div class="row">${COLORS.map(c=>`<button type="button" class="sw ${c===x.color?'on':''}" data-col="${c}" aria-pressed="${c===x.color}" style="background:${c}" aria-label="Color ${COLOR_NOM[COLORS.indexOf(c)]}"></button>`).join('')}</div></div>
     <div class="f">Ícono (ayuda a los niños a encontrarse)<div class="pick">${EMOJIS_P.map(e=>`<button type="button" class="txt ${e===(x.emoji||'')?'on':''}" data-e="${e}" style="font-size:20px;padding:2px 10px">${e||'<span style="font-size:14px">Inicial</span>'}</button>`).join('')}</div></div>
     <label class="f">Cumpleaños (opcional)<input id="cu" type="date" max="${hoyK()}" value="${esc(x.cumple||'')}"></label>
-    <label class="check"><input id="kd" type="checkbox" ${x.kid?'checked':''}> Es niño o niña (tiene tareas y mesada)</label>
+    <label class="check"><input id="kd" type="checkbox" ${x.kid?'checked':''}> Es niño o niña (tiene mesada)</label>
     <div class="acts">${nuevo?'':`<button class="btn ghost izq" data-del style="color:var(--danger)">${ic('trash')} Borrar</button>`}<button class="btn sec" data-c>Cancelar</button><button class="btn" data-ok>Guardar</button></div>`,
   d=>{let color=x.color,emoji=x.emoji||'';
     d.querySelectorAll('.sw').forEach(b=>b.onclick=()=>{color=b.dataset.col;d.querySelectorAll('.sw').forEach(y=>y.classList.toggle('on',y===b))});
