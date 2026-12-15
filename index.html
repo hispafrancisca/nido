@@ -213,6 +213,25 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
 .kids{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(300px,1fr);gap:16px;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x mandatory}
 .kid{border-radius:var(--r-lg);padding:14px;display:flex;flex-direction:column;gap:10px;scroll-snap-align:start;background:var(--surface);box-shadow:var(--sh)}
 .kid .kh{display:flex;align-items:center;gap:12px;padding:6px;border-radius:16px}
+.resumen{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:16px}
+.rp{display:flex;flex-direction:column;gap:12px;text-align:left;width:100%;transition:transform .1s}
+.rp:active{transform:scale(.985)}
+.rp-top{display:flex;align-items:center;gap:12px}.rp-n{flex:1;min-width:0}.rp-n b{display:block;font-size:18px;font-weight:750;line-height:1.25}
+.rp .bar{display:block;height:12px}.rp-m,.rp-p{display:flex;flex-wrap:wrap;gap:6px}.rp-m .badge{padding:4px 10px;font-weight:600}
+.rp-m .badge.lista{background:var(--primary-2);color:var(--primary)}
+.rp-s{font-size:15px}.rp-s b{font-weight:650}.rp-p{margin-top:auto}
+.momentos{display:flex;flex-direction:column;gap:10px}.momento{display:flex;flex-direction:column;gap:10px;min-width:0}
+.solo-top{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:12px 16px 12px 8px;border-radius:var(--r-lg)}
+.solo-n{flex:1;min-width:170px}.solo-n h1{margin:0;font-size:26px;font-weight:800;line-height:1.2}
+.solo .momentos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:20px;align-items:start}
+@media (max-width:480px){.solo-n{min-width:150px}.solo-n h1{font-size:21px}.solo-top{padding-right:12px;gap:10px}}
+.solo .grp{font-size:15px}.solo .grupo{gap:12px}
+.solo .task{min-height:88px;padding:12px 14px;gap:14px}
+.solo .momento .task{background:var(--surface);box-shadow:var(--sh);border:var(--card-borde,0)}.solo .momento .task.ok{background:var(--primary-2)}
+.solo .momento .task .tic{background:var(--surface-2)}
+.solo .task .tic{width:64px;height:64px;font-size:36px}.solo .task .tm b{font-size:19px;line-height:1.25}.solo .task .tm small{font-size:14px}
+.solo .task .tck{width:48px;height:48px}.solo .task .tck .i{width:28px;height:28px}
+.solo .otras{margin-top:20px}.solo .momento .task.arr{box-shadow:var(--sh-lg)}
 .kid .kh .nm{font-size:19px;font-weight:750}
 .grp{font-size:12px;font-weight:750;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin:6px 4px 0;display:flex;align-items:center;gap:6px}
 .task{display:flex;align-items:center;gap:12px;background:var(--surface-2);border-radius:16px;padding:8px 8px 8px 8px;width:100%;text-align:left;transition:background .15s,transform .1s}
@@ -636,7 +655,7 @@ function renderNav(){
     ${NAV.filter(n=>n[3]).map(([v,l,i])=>`<button class="card" data-go="${v}" style="display:flex;align-items:center;gap:12px;padding:16px;box-shadow:none;background:var(--surface-2)">${ic(i)}<b>${l}</b></button>`).join('')}</div>`,
     d=>d.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{closeDialog();ir(b.dataset.go)}));
 }
-function ir(v){if(v==='hoy'&&view!=='hoy')elegirVerso(true);view=v;render();V().scrollTop=0}
+function ir(v){if(v==='hoy'&&view!=='hoy')elegirVerso(true);hogarDe=null;view=v;render();V().scrollTop=0}
 let climaTxt='';
 function renderTop(){
   const n=new Date();
@@ -804,7 +823,7 @@ VIEWS.hoy=function(){
     </section>
     <section class="card"><div class="ch"><h2>${ic('home')} Cuidamos el hogar</h2><span class="sp"></span><button class="btn ghost sm" data-go="hogar">Ver todo</button></div>
       ${todos().filter(p=>p.kid||choresHoy(p).length).length?`<div class="kidsum">${todos().filter(p=>p.kid||choresHoy(p).length).map(p=>{const cs=choresHoy(p),ok=cs.filter(c=>S.done[choreKey(c)]).length,pc=cs.length?Math.round(ok/cs.length*100):0,ra=racha(p);
-        return `<button data-go="hogar"><span class="ring" style="--p:${pc};--c:${p.color}"><span>${avatar(p,44)}</span></span>${esc(p.name)}<small class="muted num">${ok}/${cs.length}${ra>1?` · 🔥${ra}`:''}</small></button>`}).join('')}</div>`
+        return `<button data-go="hogar" data-ficha="${p.id}"><span class="ring" style="--p:${pc};--c:${p.color}"><span>${avatar(p,44)}</span></span>${esc(p.name)}<small class="muted num">${ok}/${cs.length}${ra>1?` · 🔥${ra}`:''}</small></button>`}).join('')}</div>`
         :'<div class="empty">Asigna tareas del hogar a la familia</div>'}
       ${r?`<div class="box" style="margin-top:14px;display:flex;gap:12px;align-items:center"><span style="font-size:28px">${esc(r.emoji)}</span><div style="flex:1"><b style="font-size:14px">${esc(r.name)}</b><div class="bar" style="margin-top:6px"><i style="width:${Math.min(100,r.earned/r.target*100)}%;background:var(--gold)"></i></div></div><b class="num" style="font-size:14px">${S.pts.emoji} ${r.earned}/${r.target}</b></div>`:''}
     </section>
@@ -817,7 +836,7 @@ VIEWS.hoy=function(){
     </section>`:''}
     ${proximos.length?`<section class="card"><div class="ch"><h2>🎂 Próximos cumpleaños</h2></div>${proximos.slice(0,4).map(([kk,e])=>`<div class="mv"><span>${esc(e.title)}</span><span class="muted">${fCorta(kk)}</span></div>`).join('')}</section>`:''}
   </div>`;
-  V().querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>ir(b.dataset.go));
+  V().querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{ir(b.dataset.go);if(b.dataset.ficha)abrirPersona(b.dataset.ficha)});
   $('#nev').onclick=()=>formEvento({date:k});
   conectarEventos(V());
   const mia=$('#mia'); if(mia) mia.onclick=empezarMia;
@@ -927,7 +946,48 @@ function racha(p){
     if(tocan.every(c=>S.done[k+'|'+c.id])) n++; else if(i>0) break}
   return n;
 }
+const htmlTareas=(cs,otras)=>`<div class="momentos">
+      ${cs.length?MOMENTOS.map(([m,l,e])=>{const g=cs.filter(c=>c.momento===m);return g.length?`<div class="momento"><div class="grp">${e} ${l}</div><div class="grupo">`+g.map(c=>{const dn=!!S.done[choreKey(c)];
+        return `<div class="task ${dn?'ok':''}" role="button" tabindex="0" data-c="${c.id}" aria-pressed="${dn}"><span class="tic" aria-hidden="true">${esc(c.icon)}</span>
+          <span class="tm"><b>${esc(c.title)}</b><small>${c.freq==='semanal'?'Esta semana':c.freq==='dias'?textoDias(c):'Hoy'} · ${S.pts.emoji} ${c.points}</small></span>
+          <button class="ib sm ed" data-e="${c.id}" aria-label="Editar ${esc(c.title)}">${ic('dots')}</button><span class="tck" aria-hidden="true">${ic('check')}</span></div>`}).join('')+'</div></div>':''}).join('')
+        :`<div class="empty">${otras.length?'Hoy no tiene tareas':'Sin tareas todavía'}</div>`}
+      </div>
+      ${otras.length?`<details class="otras"><summary>Otros días (${otras.length})</summary>${otras.map(c=>`<div class="task"><span class="tic" aria-hidden="true">${esc(c.icon)}</span><span class="tm"><b>${esc(c.title)}</b><small>${textoDias(c)} · ${S.pts.emoji} ${c.points}</small></span><button class="ib sm ed" data-e="${c.id}" aria-label="Editar ${esc(c.title)}">${ic('dots')}</button></div>`).join('')}</details>`:''}`;
+/* Pantalla de una sola persona: se abre al tocar su nombre en Hogar */
+let hogarDe=null, hogarPos=null;
+function abrirPersona(id){
+  hogarPos=V().scrollTop;
+  hogarDe=id; history.pushState({persona:id},''); render(); V().scrollTo({top:0,behavior:'instant'});
+}
+function cerrarPersona(){
+  if(!hogarDe) return; hogarDe=null; if(view!=='hogar') return; render();
+  V().scrollTo({top:hogarPos||0,behavior:'instant'});
+}
+addEventListener('popstate',cerrarPersona); // botón o gesto Atrás del teléfono o tablet
+function vistaPersona(k){
+  const cs=choresHoy(k), ok=cs.filter(c=>S.done[choreKey(c)]).length, ra=racha(k), otras=choresDe(k).filter(c=>!cs.includes(c));
+  V().innerHTML=`<div class="solo"><div class="solo-top" style="background:${SOFT(k.color)}"><button class="ib" id="volver" aria-label="Volver a toda la familia">${ic('left')}</button>${avatar(k,68)}
+      <div class="solo-n"><h1>${esc(k.name)}</h1><div class="sub num">${ok} de ${cs.length} listas</div></div>
+      <div class="row" style="gap:8px">${ra>1?`<span class="badge fire">🔥 ${ra} días</span>`:''}<span class="badge num">${S.pts.emoji} ${k.points}</span><button class="btn" id="addC">${ic('plus')}<span>Tarea</span></button></div></div>
+    <div class="bar" style="height:14px;margin:14px 0 18px"><i style="width:${cs.length?ok/cs.length*100:0}%;background:${k.color}"></i></div>
+    ${htmlTareas(cs,otras)}</div>`;
+  conectarHogar(); $('#volver').onclick=()=>history.state?.persona?history.back():cerrarPersona();
+}
+/* Resumen de una persona en Hogar; la lista completa está en su pantalla individual */
+function tarjetaPersona(k){
+  const cs=choresHoy(k), lista=c=>!!S.done[choreKey(c)], ok=cs.filter(lista).length, ra=racha(k), todo=cs.length&&ok===cs.length;
+  const momentos=MOMENTOS.map(([m,l,e])=>{const g=cs.filter(c=>c.momento===m);return {l,e,g,n:g.filter(lista).length}}).filter(x=>x.g.length);
+  const sigue=momentos.flatMap(x=>x.g).find(c=>!lista(c));
+  return `<button class="card rp" data-per="${k.id}" aria-label="${esc(k.name)}: ${ok} de ${cs.length} tareas listas. Ver sus tareas">
+    <span class="rp-top">${avatar(k,56)}<span class="rp-n"><b>${esc(k.name)}</b><span class="sub num">${cs.length?`${ok} de ${cs.length} listas`:choresDe(k).length?'Hoy no tiene tareas':'Sin tareas todavía'}</span></span>${ic('right','muted')}</span>
+    ${cs.length?`<span class="bar"><i style="width:${ok/cs.length*100}%;background:${k.color}"></i></span>
+    <span class="rp-m">${momentos.map(x=>`<span class="badge num ${x.n===x.g.length?'lista':''}">${x.e} ${x.l} ${x.n===x.g.length?'✓':`${x.n}/${x.g.length}`}</span>`).join('')}</span>
+    <span class="rp-s">${todo?'🎉 <b>¡Todo listo por hoy!</b>':`<span class="muted">Sigue:</span> ${esc(sigue.icon)} <b>${esc(sigue.title)}</b>`}</span>`:''}
+    <span class="rp-p"><span class="badge num">${S.pts.emoji} ${k.points} ${esc(S.pts.name.toLowerCase())}</span>${ra>1?`<span class="badge fire">🔥 ${ra} días</span>`:''}</span></button>`;
+}
 VIEWS.hogar=function(){
+  const solo=hogarDe&&prof(hogarDe); if(solo){vistaPersona(solo);return} hogarDe=null;
   const r=S.reward, ks=todos();
   let h=`<div class="head"><div><h1>Cuidamos nuestro hogar</h1>${S.verse?versoHogar():''}</div><span class="sp"></span><button class="btn" id="addC">${ic('plus')}<span>Tarea</span></button></div>`;
   h+=`<section class="card" style="margin-bottom:16px">${r?`<div class="reward"><div class="em">${esc(r.emoji)}</div>
@@ -940,24 +1000,13 @@ VIEWS.hogar=function(){
     ${S.rewardsDone.length?`<div class="sub" style="margin-top:10px">Ya celebramos: ${S.rewardsDone.slice(-4).map(x=>esc(x.emoji+' '+x.name)).join(' · ')}</div>`:''}</section>`;
   if(!ks.length){V().innerHTML=h+`<div class="card empty"><span class="big">👧👦</span>Agrega a los integrantes en <b>Familia</b> para asignarles tareas.<br><br><button class="btn" data-go="familia">Ir a Familia</button></div>`;
     V().querySelector('[data-go]').onclick=()=>ir('familia');conectarHogar();return}
-  h+=`<div class="kids">${ks.map(k=>{
-    const cs=choresHoy(k), ok=cs.filter(c=>S.done[choreKey(c)]).length, ra=racha(k), otras=choresDe(k).filter(c=>!cs.includes(c));
-    return `<section class="kid" aria-label="Tareas de ${esc(k.name)}"><div class="kh" style="background:${SOFT(k.color)}">${avatar(k,52)}
-      <div style="flex:1"><div class="nm">${esc(k.name)}</div><div class="sub num">${ok} de ${cs.length} listas</div></div>
-      <div style="text-align:right">${ra>1?`<span class="badge fire">🔥 ${ra} días</span><br>`:''}<span class="badge num" style="margin-top:4px">${S.pts.emoji} ${k.points}</span></div></div>
-      <div class="bar"><i style="width:${cs.length?ok/cs.length*100:0}%;background:${k.color}"></i></div>
-      ${cs.length?MOMENTOS.map(([m,l,e])=>{const g=cs.filter(c=>c.momento===m);return g.length?`<div class="grp">${e} ${l}</div><div class="grupo">`+g.map(c=>{const dn=!!S.done[choreKey(c)];
-        return `<div class="task ${dn?'ok':''}" role="button" tabindex="0" data-c="${c.id}" aria-pressed="${dn}"><span class="tic" aria-hidden="true">${esc(c.icon)}</span>
-          <span class="tm"><b>${esc(c.title)}</b><small>${c.freq==='semanal'?'Esta semana':c.freq==='dias'?textoDias(c):'Hoy'} · ${S.pts.emoji} ${c.points}</small></span>
-          <button class="ib sm ed" data-e="${c.id}" aria-label="Editar ${esc(c.title)}">${ic('dots')}</button><span class="tck" aria-hidden="true">${ic('check')}</span></div>`}).join('')+'</div>':''}).join('')
-        :`<div class="empty">${otras.length?'Hoy no tiene tareas':'Sin tareas todavía'}</div>`}
-      ${otras.length?`<details class="otras"><summary>Otros días (${otras.length})</summary>${otras.map(c=>`<div class="task"><span class="tic" aria-hidden="true">${esc(c.icon)}</span><span class="tm"><b>${esc(c.title)}</b><small>${textoDias(c)} · ${S.pts.emoji} ${c.points}</small></span><button class="ib sm ed" data-e="${c.id}" aria-label="Editar ${esc(c.title)}">${ic('dots')}</button></div>`).join('')}</details>`:''}
-    </section>`}).join('')}</div>`;
+  h+=`<div class="resumen">${ks.map(tarjetaPersona).join('')}</div>`;
   V().innerHTML=h; conectarHogar();
+  V().querySelectorAll('[data-per]').forEach(b=>b.onclick=()=>abrirPersona(b.dataset.per));
 };
 function conectarHogar(){
-  $('#addC')&&($('#addC').onclick=()=>adulto(()=>formTarea({}),'Crear tareas es solo para adultos.'));
-  $('#rw').onclick=()=>adulto(formPremio,'Editar el premio es solo para adultos.');
+  $('#addC')&&($('#addC').onclick=()=>adulto(()=>formTarea(hogarDe?{who:hogarDe}:{}),'Crear tareas es solo para adultos.'));
+  const rw=$('#rw'); if(rw) rw.onclick=()=>adulto(formPremio,'Editar el premio es solo para adultos.');
   const rd=$('#rdone'); if(rd) rd.onclick=()=>adulto(async()=>{const r=S.reward;
     if(await confirmar({titulo:`¿Celebraron “${r.name}”?`,texto:'Quedará guardado en sus recuerdos y podrán elegir el próximo premio.',ok:'Sí, lo celebramos'})){S.rewardsDone.push({name:r.name,emoji:r.emoji,date:hoyK()});S.reward=null;save();render();formPremio()}});
   V().querySelectorAll('[data-c]').forEach(b=>{b.onclick=e=>{if(e.target.closest('[data-e]')||Date.now()<finArrastre+400)return;toggleChore(b.dataset.c)};b.onpointerdown=e=>prepararArrastre(e,b);b.addEventListener('touchmove',e=>{if(arrastrando&&e.cancelable)e.preventDefault()},{passive:false});b.oncontextmenu=e=>e.preventDefault();b.onkeydown=e=>{if(e.target!==b)return;if(e.key==='Enter'||e.key===' '){e.preventDefault();toggleChore(b.dataset.c)}}});
@@ -1041,7 +1090,7 @@ function formTarea(c){
       if(n.freq==='dias') n.dias=[...dias].sort();
       // "desde": una tarea nueva, o con días nuevos, no corta la racha ya ganada
       const antes=diasDe(x); n.desde=nuevo||who!==x.who||diasDe(n).some(v=>!antes.includes(v))?hoyK():x.desde;
-      const i=S.chores.findIndex(y=>y.id===n.id);i>=0?S.chores[i]=n:S.chores.push(n);save();closeDialog();render();toast(nuevo?'Tarea creada. Mantén pulsada una tarea para ordenarla':'Tarea actualizada')};
+      const i=S.chores.findIndex(y=>y.id===n.id);i>=0?S.chores[i]=n:S.chores.push(n);save();closeDialog();render();toast(nuevo?(hogarDe?'Tarea creada. Mantén pulsada una tarea para ordenarla':'Tarea creada'):'Tarea actualizada')};
   });
 }
 function formPremio(){
