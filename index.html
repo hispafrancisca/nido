@@ -108,6 +108,15 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
 .f textarea{min-height:80px;resize:vertical}
 .f input:focus,.f select:focus,.f textarea:focus,.inp:focus{outline:none;border-color:var(--primary)}
 .f .row>*{flex:1}
+.dias{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.dias button{min-height:46px;border-radius:12px;background:var(--surface-2);border:2px solid var(--line-strong);color:var(--text);font-size:13px;font-weight:650}
+.dias button.on{background:var(--primary);border-color:var(--primary);color:var(--on-primary)}
+.grupo{display:flex;flex-direction:column;gap:10px}
+.grupo .task{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.grupo .task.arr{position:relative;z-index:5;transition:none;box-shadow:var(--sh-lg);outline:2px solid var(--primary);cursor:grabbing}
+.otras summary{cursor:pointer;color:var(--muted);font-size:14px;font-weight:600;min-height:44px;display:flex;align-items:center;padding:0 4px}
+.otras summary::after{content:"▾";margin-left:6px}.otras[open] summary::after{content:"▴"}
+.otras .task{margin-bottom:8px;cursor:default}
 .paletas{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:4px}
 .pal{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:10px 12px;border-radius:14px;border:2px solid var(--line);background:var(--surface);color:var(--text)}
 .pal.on{border-color:var(--primary);background:var(--primary-2)}
@@ -426,7 +435,8 @@ function limpiarImportado(){
   if(!S.profiles.length) S.profiles=[{id:uid(),name:'Yo',color:COLORS[3],kid:false}];
   S.profiles.forEach(p=>{p.id=ID_OK(p.id);p.color=COLOR_OK(p.color);p.name=String(p.name||'Sin nombre');(p.projects||[]).forEach(x=>x.id=ID_OK(x.id))});
   (S.events||[]).forEach(e=>{e.id=ID_OK(e.id);e.who=Array.isArray(e.who)?e.who.map(ID_OK):[];e.title=String(e.title||'');if(!/^\d{4}-\d{2}-\d{2}$/.test(e.date||''))e.date=hoyK()});
-  (S.chores||[]).forEach(c=>{c.id=ID_OK(c.id);c.who=ID_OK(c.who);c.points=Math.max(0,Math.round(+c.points||0))});
+  (S.chores||[]).forEach(c=>{c.id=ID_OK(c.id);c.who=ID_OK(c.who);c.points=Math.max(0,Math.round(+c.points||0));
+    if(c.freq==='dias'){c.dias=[...new Set(Array.isArray(c.dias)?c.dias:[])].filter(n=>Number.isInteger(n)&&n>=0&&n<=6);if(!c.dias.length)c.freq='diaria'}});
   (S.lists||[]).forEach(l=>{l.id=ID_OK(l.id);l.items=Array.isArray(l.items)?l.items:[];l.items.forEach(i=>{i.id=ID_OK(i.id);i.text=String(i.text||'')})});
   (S.versos||[]).forEach(v=>{v.id=ID_OK(v.id);v.ref=String(v.ref||'');v.texto=String(v.texto||'')});
   if(S.biblia&&!['NBLA','NTV'].includes(S.biblia)) S.biblia='NBLA';
@@ -902,12 +912,20 @@ function formEvento(ev,dia){
 
 /* ================= Vista: Hogar (tareas, semillas, premio) ================= */
 const choreKey=c=>(c.freq==='semanal'?'S'+ymd(monday(new Date())):hoyK())+'|'+c.id;
-const choresHoy=p=>S.chores.filter(c=>c.who===p.id);
+// Días de la semana: 0=domingo … 6=sábado (igual que getDay), mostrados de lunes a domingo
+const DIAS_SEM=[[1,'Lun','Lunes'],[2,'Mar','Martes'],[3,'Mié','Miércoles'],[4,'Jue','Jueves'],[5,'Vie','Viernes'],[6,'Sáb','Sábado'],[0,'Dom','Domingo']];
+const diasDe=c=>c.freq==='diaria'?[0,1,2,3,4,5,6]:c.freq==='dias'?(c.dias||[]):[];
+const textoDias=c=>{const ds=diasDe(c);const k=DIAS_SEM.filter(x=>ds.includes(x[0]));return k.length===1?'Cada '+k[0][2].toLowerCase():k.map(x=>x[1]).join(', ')};
+const choresDe=p=>S.chores.filter(c=>c.who===p.id);
+const choresHoy=p=>choresDe(p).filter(c=>c.freq!=='dias'||diasDe(c).includes(new Date().getDay()));
+// Racha: cuenta los días con todas sus tareas hechas; los días sin tareas no suman ni la cortan
 function racha(p){
-  const ds=S.chores.filter(c=>c.who===p.id&&c.freq==='diaria'); if(!ds.length) return 0;
-  const full=x=>ds.every(c=>S.done[ymd(x)+'|'+c.id]);
-  let n=0,d=new Date(); if(!full(d)) d=addDays(d,-1);
-  while(n<400&&full(d)){n++;d=addDays(d,-1)} return n;
+  const ds=choresDe(p).filter(c=>c.freq!=='semanal'); if(!ds.length) return 0;
+  let n=0,d=new Date();
+  for(let i=0;i<400;i++,d=addDays(d,-1)){const k=ymd(d),tocan=ds.filter(c=>diasDe(c).includes(d.getDay())&&(!c.desde||k>=c.desde));
+    if(!tocan.length) continue;
+    if(tocan.every(c=>S.done[k+'|'+c.id])) n++; else if(i>0) break}
+  return n;
 }
 VIEWS.hogar=function(){
   const r=S.reward, ks=todos();
@@ -923,16 +941,17 @@ VIEWS.hogar=function(){
   if(!ks.length){V().innerHTML=h+`<div class="card empty"><span class="big">👧👦</span>Agrega a los integrantes en <b>Familia</b> para asignarles tareas.<br><br><button class="btn" data-go="familia">Ir a Familia</button></div>`;
     V().querySelector('[data-go]').onclick=()=>ir('familia');conectarHogar();return}
   h+=`<div class="kids">${ks.map(k=>{
-    const cs=choresHoy(k), ok=cs.filter(c=>S.done[choreKey(c)]).length, ra=racha(k);
+    const cs=choresHoy(k), ok=cs.filter(c=>S.done[choreKey(c)]).length, ra=racha(k), otras=choresDe(k).filter(c=>!cs.includes(c));
     return `<section class="kid" aria-label="Tareas de ${esc(k.name)}"><div class="kh" style="background:${SOFT(k.color)}">${avatar(k,52)}
       <div style="flex:1"><div class="nm">${esc(k.name)}</div><div class="sub num">${ok} de ${cs.length} listas</div></div>
       <div style="text-align:right">${ra>1?`<span class="badge fire">🔥 ${ra} días</span><br>`:''}<span class="badge num" style="margin-top:4px">${S.pts.emoji} ${k.points}</span></div></div>
       <div class="bar"><i style="width:${cs.length?ok/cs.length*100:0}%;background:${k.color}"></i></div>
-      ${cs.length?MOMENTOS.map(([m,l,e])=>{const g=cs.filter(c=>c.momento===m);return g.length?`<div class="grp">${e} ${l}</div>`+g.map(c=>{const dn=!!S.done[choreKey(c)];
+      ${cs.length?MOMENTOS.map(([m,l,e])=>{const g=cs.filter(c=>c.momento===m);return g.length?`<div class="grp">${e} ${l}</div><div class="grupo">`+g.map(c=>{const dn=!!S.done[choreKey(c)];
         return `<div class="task ${dn?'ok':''}" role="button" tabindex="0" data-c="${c.id}" aria-pressed="${dn}"><span class="tic" aria-hidden="true">${esc(c.icon)}</span>
-          <span class="tm"><b>${esc(c.title)}</b><small>${c.freq==='semanal'?'Esta semana':'Hoy'} · ${S.pts.emoji} ${c.points}</small></span>
-          <button class="ib sm ed" data-e="${c.id}" aria-label="Editar ${esc(c.title)}">${ic('dots')}</button><span class="tck" aria-hidden="true">${ic('check')}</span></div>`}).join(''):''}).join('')
-        :'<div class="empty">Sin tareas todavía</div>'}
+          <span class="tm"><b>${esc(c.title)}</b><small>${c.freq==='semanal'?'Esta semana':c.freq==='dias'?textoDias(c):'Hoy'} · ${S.pts.emoji} ${c.points}</small></span>
+          <button class="ib sm ed" data-e="${c.id}" aria-label="Editar ${esc(c.title)}">${ic('dots')}</button><span class="tck" aria-hidden="true">${ic('check')}</span></div>`}).join('')+'</div>':''}).join('')
+        :`<div class="empty">${otras.length?'Hoy no tiene tareas':'Sin tareas todavía'}</div>`}
+      ${otras.length?`<details class="otras"><summary>Otros días (${otras.length})</summary>${otras.map(c=>`<div class="task"><span class="tic" aria-hidden="true">${esc(c.icon)}</span><span class="tm"><b>${esc(c.title)}</b><small>${textoDias(c)} · ${S.pts.emoji} ${c.points}</small></span><button class="ib sm ed" data-e="${c.id}" aria-label="Editar ${esc(c.title)}">${ic('dots')}</button></div>`).join('')}</details>`:''}
     </section>`}).join('')}</div>`;
   V().innerHTML=h; conectarHogar();
 };
@@ -941,8 +960,48 @@ function conectarHogar(){
   $('#rw').onclick=()=>adulto(formPremio,'Editar el premio es solo para adultos.');
   const rd=$('#rdone'); if(rd) rd.onclick=()=>adulto(async()=>{const r=S.reward;
     if(await confirmar({titulo:`¿Celebraron “${r.name}”?`,texto:'Quedará guardado en sus recuerdos y podrán elegir el próximo premio.',ok:'Sí, lo celebramos'})){S.rewardsDone.push({name:r.name,emoji:r.emoji,date:hoyK()});S.reward=null;save();render();formPremio()}});
-  V().querySelectorAll('[data-c]').forEach(b=>{b.onclick=e=>{if(e.target.closest('[data-e]'))return;toggleChore(b.dataset.c)};b.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggleChore(b.dataset.c)}}});
+  V().querySelectorAll('[data-c]').forEach(b=>{b.onclick=e=>{if(e.target.closest('[data-e]')||Date.now()<finArrastre+400)return;toggleChore(b.dataset.c)};b.onpointerdown=e=>prepararArrastre(e,b);b.addEventListener('touchmove',e=>{if(arrastrando&&e.cancelable)e.preventDefault()},{passive:false});b.oncontextmenu=e=>e.preventDefault();b.onkeydown=e=>{if(e.target!==b)return;if(e.key==='Enter'||e.key===' '){e.preventDefault();toggleChore(b.dataset.c)}}});
   V().querySelectorAll('[data-e]').forEach(b=>b.onclick=e=>{e.stopPropagation();adulto(()=>formTarea(S.chores.find(c=>c.id===b.dataset.e)),'Editar tareas es solo para adultos.')});
+}
+/* Ordenar tareas: mantener pulsada y arrastrar, solo dentro de su grupo (misma persona y mismo momento) */
+let finArrastre=0, arrastrando=false; // el bloqueo del deslizamiento táctil se registra al dibujar cada tarea: si se agrega al tocar, el navegador ya decidió deslizar
+function guardarOrden(grupo){
+  const ids=[...grupo.querySelectorAll('[data-c]')].map(t=>t.dataset.c), porId=new Map(S.chores.map(c=>[c.id,c])); let i=0;
+  // cada tarea del grupo ocupa uno de los lugares que ya tenía el grupo: las demás no se mueven
+  S.chores=S.chores.map(c=>ids.includes(c.id)?porId.get(ids[i++]):c); save();
+}
+function prepararArrastre(e,el){
+  if(e.button||!e.isPrimary||e.target.closest('[data-e]')) return;
+  const grupo=el.parentElement, vista=$('.view'), x0=e.clientX, y0=e.clientY, id=e.pointerId;
+  let y=y0, activo=false, dy=0, agarre=0, raf=0;
+  const colocar=()=>{
+    const r=el.getBoundingClientRect(), base=r.top-dy, g=grupo.getBoundingClientRect();
+    const top=Math.max(g.top-6,Math.min(g.bottom-r.height+6,y-agarre)), medio=top+r.height/2;
+    const a=el.previousElementSibling, b=el.nextElementSibling;
+    let cambio=false; // se mueve la tarea vecina y no la arrastrada, para no perder el dedo
+    if(a){const q=a.getBoundingClientRect();if(medio<q.top+q.height/2){el.after(a);cambio=true}}
+    if(!cambio&&b){const q=b.getBoundingClientRect();if(medio>q.top+q.height/2){el.before(b);cambio=true}}
+    const nueva=cambio?el.getBoundingClientRect().top-dy:base;
+    dy=top-nueva; el.style.transform=`translateY(${dy}px)`; return cambio;
+  };
+  const ciclo=()=>{if(!activo)return;
+    const v=vista.getBoundingClientRect(), g=grupo.getBoundingClientRect();
+    if(y<v.top+60&&g.top<v.top) vista.scrollBy({top:-8,behavior:'instant'}); else if(y>v.bottom-60&&g.bottom>v.bottom) vista.scrollBy({top:8,behavior:'instant'});
+    for(let i=0;i<30&&colocar();i++); raf=requestAnimationFrame(ciclo)};
+  const t=setTimeout(()=>{
+    if(!el.isConnected){fin();return}
+    if(!esAdulto()){finArrastre=Date.now();fin();adulto(()=>toast('Ahora mantén pulsada la tarea y arrástrala'),'Ordenar tareas es solo para adultos.');return}
+    if(grupo.children.length<2){finArrastre=Date.now()+600;fin();toast('Es la única tarea de ese momento');return}
+    activo=arrastrando=true; agarre=y-el.getBoundingClientRect().top; el.classList.add('arr'); if(navigator.vibrate)navigator.vibrate(30); ciclo();
+  },450);
+  const mover=ev=>{if(ev.pointerId!==id)return; y=ev.clientY; if(!activo&&Math.hypot(ev.clientX-x0,y-y0)>10) fin()};
+  const soltar=ev=>{if(ev.pointerId===id)fin()};
+  function fin(){
+    clearTimeout(t); cancelAnimationFrame(raf);
+    removeEventListener('pointermove',mover);removeEventListener('pointerup',soltar);removeEventListener('pointercancel',soltar);
+    if(activo){for(let i=0;i<30&&colocar();i++);activo=arrastrando=false;finArrastre=Date.now();el.classList.remove('arr');el.style.transform='';if(el.isConnected)guardarOrden(grupo)}
+  }
+  addEventListener('pointermove',mover);addEventListener('pointerup',soltar);addEventListener('pointercancel',soltar);
 }
 function toggleChore(id){
   const c=S.chores.find(x=>x.id===id), k=prof(c.who), key=choreKey(c), r=S.reward, antes=r?r.earned:0;
@@ -952,7 +1011,7 @@ function toggleChore(id){
   if(r&&antes<r.target&&r.earned>=r.target){celebrar('¡Lo lograron juntos!',`Premio: ${r.name}`);return}
   const cs=choresHoy(k); if(S.done[key]&&cs.every(x=>S.done[choreKey(x)])) celebrar(`¡Gracias, ${k.name}!`,'Cuidaste nuestro hogar hoy');
 }
-const ICONOS_T=['🛏️','🪥','🧸','🗑️','🎒','🍽️','🪴','🧺','🧹','🐶','📚','🚿','👕','🧽','🥣','✨'];
+const ICONOS_T=['🛏️','🪥','🧸','🗑️','🎒','🍽️','🪴','🧺','🧹','🐶','📚','🚿','👕','🧽','🥣','🍳','🎨','📱','📺','✨'];
 function formTarea(c){
   const nuevo=!c.id, ks=todos(); const x=Object.assign({title:'',who:ks[0]?.id,freq:'diaria',points:1,momento:'manana',icon:'✨'},c);
   openDialog(`<h3 id="dlg-t">${nuevo?'Nueva tarea':'Editar tarea'}</h3>
@@ -961,19 +1020,28 @@ function formTarea(c){
     <div class="f">¿Quién?<div class="pick">${ks.map(k=>`<button type="button" data-w="${k.id}" class="${k.id===x.who?'on':''}">${avatar(k)}${esc(k.name)}</button>`).join('')}</div></div>
     <div class="row" style="gap:12px;align-items:flex-start">
       <label class="f" style="flex:1;min-width:140px">¿Cuándo?<select id="mo">${MOMENTOS.map(([v,l,e])=>`<option value="${v}" ${x.momento===v?'selected':''}>${e} ${l}</option>`).join('')}</select></label>
-      <label class="f" style="flex:1;min-width:140px">¿Cada cuánto?<select id="fr"><option value="diaria" ${x.freq==='diaria'?'selected':''}>Todos los días</option><option value="semanal" ${x.freq==='semanal'?'selected':''}>Una vez por semana</option></select></label>
+      <label class="f" style="flex:1;min-width:140px">¿Cada cuánto?<select id="fr"><option value="diaria" ${x.freq==='diaria'?'selected':''}>Todos los días</option><option value="dias" ${x.freq==='dias'?'selected':''}>Días específicos</option><option value="semanal" ${x.freq==='semanal'?'selected':''}>Una vez por semana</option></select></label>
       <label class="f" style="flex:0 0 110px">${S.pts.emoji} ${S.pts.name}<input id="va" type="number" min="0" max="50" value="${x.points}" inputmode="numeric"></label></div>
+    <div class="f" id="dsem" role="group" aria-label="Días de la semana">¿Qué días?<div class="dias">${DIAS_SEM.map(([n,c,l])=>`<button type="button" data-dia="${n}" aria-label="${l}">${c}</button>`).join('')}</div></div>
     <p class="err" id="er"></p>
     <div class="acts">${nuevo?'':`<button class="btn ghost izq" data-del style="color:var(--danger)">${ic('trash')} Borrar</button>`}<button class="btn sec" data-c>Cancelar</button><button class="btn" data-ok>Guardar</button></div>`,
   d=>{let icon=x.icon,who=x.who;
+    const dias=new Set(x.freq==='dias'?diasDe(x):[]), fr=d.querySelector('#fr');
+    const pintar=()=>{d.querySelector('#dsem').style.display=fr.value==='dias'?'':'none';d.querySelectorAll('[data-dia]').forEach(b=>{const on=dias.has(+b.dataset.dia);b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)})};
+    pintar(); fr.onchange=()=>{pintar();if(fr.value==='dias')d.querySelector('#dsem').scrollIntoView({block:'center',behavior:'smooth'})};
+    d.querySelectorAll('[data-dia]').forEach(b=>b.onclick=()=>{const n=+b.dataset.dia;dias.has(n)?dias.delete(n):dias.add(n);d.querySelector('#er').textContent='';pintar()});
     d.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{icon=b.dataset.i;d.querySelectorAll('[data-i]').forEach(y=>y.classList.toggle('on',y===b))});
     d.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{who=b.dataset.w;d.querySelectorAll('[data-w]').forEach(y=>y.classList.toggle('on',y===b))});
     d.querySelector('[data-c]').onclick=closeDialog;
     if(!nuevo) d.querySelector('[data-del]').onclick=()=>{const snap=snapshot();S.chores=S.chores.filter(y=>y.id!==x.id);save();closeDialog();render();toast('Tarea borrada',{deshacer:()=>restore(snap)})};
     d.querySelector('[data-ok]').onclick=()=>{const title=d.querySelector('#ti').value.trim();
       if(!title){d.querySelector('#er').textContent='Escribe el nombre de la tarea.';return} if(!who){d.querySelector('#er').textContent='Elige a quién corresponde.';return}
-      const n={id:x.id||uid(),title,icon,who,momento:d.querySelector('#mo').value,freq:d.querySelector('#fr').value,points:Math.max(0,Math.round(+d.querySelector('#va').value||0))};
-      const i=S.chores.findIndex(y=>y.id===n.id);i>=0?S.chores[i]=n:S.chores.push(n);save();closeDialog();render();toast(nuevo?'Tarea creada':'Tarea actualizada')};
+      if(fr.value==='dias'&&!dias.size){d.querySelector('#er').textContent='Elige al menos un día.';return}
+      const n={id:x.id||uid(),title,icon,who,momento:d.querySelector('#mo').value,freq:fr.value==='dias'&&dias.size===7?'diaria':fr.value,points:Math.max(0,Math.round(+d.querySelector('#va').value||0))};
+      if(n.freq==='dias') n.dias=[...dias].sort();
+      // "desde": una tarea nueva, o con días nuevos, no corta la racha ya ganada
+      const antes=diasDe(x); n.desde=nuevo||who!==x.who||diasDe(n).some(v=>!antes.includes(v))?hoyK():x.desde;
+      const i=S.chores.findIndex(y=>y.id===n.id);i>=0?S.chores[i]=n:S.chores.push(n);save();closeDialog();render();toast(nuevo?'Tarea creada. Mantén pulsada una tarea para ordenarla':'Tarea actualizada')};
   });
 }
 function formPremio(){
