@@ -135,6 +135,17 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
 .pick .av{width:32px;height:32px;font-size:13px}
 .sw{width:36px;height:36px;flex:0 0 36px!important;padding:0;border-radius:50%;border:3px solid transparent;box-shadow:inset 0 0 0 2px rgba(255,255,255,.6)}
 .sw.on{border-color:var(--text)}
+.sw.mas{background:conic-gradient(red,#ff0,#0f0,#0ff,#00f,#f0f,red)}
+.rueda{display:flex;flex-wrap:wrap;align-items:center;gap:18px;margin-top:8px}
+.rueda[hidden]{display:none}
+.rueda-c{position:relative;width:190px;height:190px;flex:none;border-radius:50%;cursor:crosshair;touch-action:none;background:radial-gradient(closest-side,#fff,rgba(255,255,255,0)),conic-gradient(red,#ff0,#0f0,#0ff,#00f,#f0f,red);box-shadow:0 0 0 1px var(--line-strong)}
+.rueda-c i{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px #000;pointer-events:none}
+.rueda-c:focus-visible{outline:3px solid var(--primary);outline-offset:4px}
+.rueda-d{flex:1;min-width:150px;display:grid;gap:12px;justify-items:start}
+.rueda-d label{display:grid;gap:8px;width:100%;font-weight:600}
+.rueda-d input{-webkit-appearance:none;appearance:none;width:100%;height:20px;padding:0;margin:4px 0;border-radius:20px;border:1px solid var(--line-strong);touch-action:pan-y}
+.rueda-d input::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;border-radius:50%;background:transparent;border:3px solid #fff;box-shadow:0 0 0 2px #000}
+.rueda-d input::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:transparent;border:3px solid #fff;box-shadow:0 0 0 2px #000}
 .err{color:var(--danger);font-size:14px;min-height:20px;margin:0}
 
 /* Diálogo */
@@ -237,7 +248,7 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
 .solo .task .tic{width:64px;height:64px;font-size:36px}.solo .task .tm b{font-size:19px;line-height:1.25}.solo .task .tm small{font-size:14px}
 .solo .task .tck{width:48px;height:48px}.solo .task .tck .i{width:28px;height:28px}
 .solo .otras{margin-top:20px}.solo .momento .task.arr{box-shadow:var(--sh-lg)}
-.kid .kh .nm{font-size:19px;font-weight:750}
+.kid .kh .nm{font-size:19px;font-weight:750}.kid .kh .sub,.solo-top .sub{color:var(--text)}
 .grp{font-size:12px;font-weight:750;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin:6px 4px 0;display:flex;align-items:center;gap:6px}
 .task{display:flex;align-items:center;gap:12px;background:var(--surface-2);border-radius:16px;padding:8px 8px 8px 8px;width:100%;text-align:left;transition:background .15s,transform .1s}
 .task:active{transform:scale(.985)}
@@ -399,6 +410,17 @@ const $=s=>document.querySelector(s);
 const V=()=>$('#view');
 const isPhone=()=>matchMedia('(max-width:760px)').matches;
 const SOFT=c=>c+'26';
+// colores libres de perfil: la letra y las barras se ajustan solas para que siempre se lean
+const RGB=c=>{c=c.trim();if(c.length===4)c='#'+[...c.slice(1)].map(x=>x+x).join('');return [1,3,5].map(i=>parseInt(c.slice(i,i+2),16))};
+const HEX=v=>'#'+v.map(x=>Math.round(x).toString(16).padStart(2,'0')).join('');
+const LUM=c=>RGB(c).reduce((n,x,i)=>{x/=255;return n+[.2126,.7152,.0722][i]*(x<=.04045?x/12.92:((x+.055)/1.055)**2.4)},0);
+const CONTR=(a,b)=>{const [x,y]=[LUM(a),LUM(b)].sort((m,n)=>n-m);return (x+.05)/(y+.05)};
+const TXT=c=>CONTR(c,'#ffffff')>=4.5?'#ffffff':'#000000';
+const VISIBLE=c=>{const e=getComputedStyle(document.documentElement),f=e.getPropertyValue('--surface'),t=RGB(e.getPropertyValue('--text')),o=RGB(c);let r=c;
+  for(let k=1;k<=20&&CONTR(r,f)<3;k++)r=HEX(o.map((x,i)=>x+(t[i]-x)*k/20));return r};
+const HSV=c=>{const [r,g,b]=RGB(c).map(x=>x/255),M=Math.max(r,g,b),d=M-Math.min(r,g,b);
+  return [d?((M===r?(g-b)/d:M===g?2+(b-r)/d:4+(r-g)/d)*60+360)%360:0,M?d/M:0,M]};
+const DE_HSV=(h,s,v)=>HEX([5,3,1].map(n=>{const k=(n+h/60)%6;return 255*(v-v*s*Math.max(0,Math.min(k,4-k,1)))}));
 
 /* Íconos (trazos propios) */
 const IC={
@@ -549,7 +571,8 @@ const adults=()=>S.profiles.filter(p=>!p.kid);
 const reunidas=()=>Math.max(0,S.profiles.reduce((n,p)=>n+p.points,0)-S.usadas);
 const todos=()=>[...kids(),...adults()]; // tareas del hogar: participa toda la familia
 function avatar(p,size){
-  const st=`background:${p.color}${size?`;width:${size}px;height:${size}px;font-size:${Math.round(size*(p.emoji?.55:.42))}px`:''}`;
+  const borde=VISIBLE(p.color);
+  const st=`background:${p.color};color:${TXT(p.color)}${borde!==p.color?`;box-shadow:inset 0 0 0 2px ${borde}`:''}${size?`;width:${size}px;height:${size}px;font-size:${Math.round(size*(p.emoji?.55:.42))}px`:''}`;
   return `<span class="av ${p.emoji?'e':''}" style="${st}" aria-hidden="true">${p.emoji?esc(p.emoji):esc((p.name||'?')[0])}</span>`;
 }
 
@@ -738,7 +761,7 @@ function aplicarTema(){
   h.dataset.tema=t; if(S.pref.paleta&&S.pref.paleta!=='nido') h.dataset.paleta=S.pref.paleta; else delete h.dataset.paleta;
   document.querySelector('meta[name=theme-color]').content=t==='oscuro'?pa.oscuro:pa.claro;
 }
-matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>S&&aplicarTema());
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>{if(S){aplicarTema();render()}});
 
 const VIEWS={};
 function render(){
@@ -772,7 +795,7 @@ function eventosDel(k){
 const quien=e=>e.who.length?e.who.map(prof).filter(Boolean):S.profiles;
 const colorEv=e=>{const p=e.who.length?prof(e.who[0]):null;return p?p.color:'#2f7d6d'};
 function filaEvento(e,k){
-  const c=colorEv(e), ps=quien(e);
+  const c=VISIBLE(colorEv(e)), ps=quien(e);
   return `<button class="evr" data-ev="${e.id}" data-k="${k}" style="--c:${c}">
     <span class="hh num">${e.allDay?'<span class="muted" style="font-size:12px">Todo el día</span>':esc(e.start)}</span>
     <span class="tt"><b>${e.cumple?'🎂 ':''}${esc(e.title)}</b><small>${e.repeat&&e.repeat!=='no'?ic('repeat')+' '+REPITE.find(r=>r[0]===e.repeat)[1]:(e.allDay?'':esc(e.start)+(e.end?' – '+esc(e.end):''))}</small></span>
@@ -881,7 +904,7 @@ VIEWS.hoy=function(){
     </div><div>
     <section class="card"><div class="ch"><h2>${ic('home')} Cuidamos el hogar</h2><span class="sp"></span><button class="btn ghost sm" data-go="hogar">Ver todo</button></div>
       ${todos().filter(p=>p.kid||choresHoy(p).length).length?`<div class="kidsum">${todos().filter(p=>p.kid||choresHoy(p).length).map(p=>{const cs=choresHoy(p),ok=cs.filter(c=>S.done[choreKey(c)]).length,pc=cs.length?Math.round(ok/cs.length*100):0,ra=racha(p);
-        return `<button data-go="hogar" data-ficha="${p.id}"><span class="ring" style="--p:${pc};--c:${p.color}"><span>${avatar(p,44)}</span></span>${esc(p.name)}<small class="muted num">${ok}/${cs.length}${ra>1?` · 🔥${ra}`:''}</small></button>`}).join('')}</div>`
+        return `<button data-go="hogar" data-ficha="${p.id}"><span class="ring" style="--p:${pc};--c:${VISIBLE(p.color)}"><span>${avatar(p,44)}</span></span>${esc(p.name)}<small class="muted num">${ok}/${cs.length}${ra>1?` · 🔥${ra}`:''}</small></button>`}).join('')}</div>`
         :'<div class="empty">Asigna tareas del hogar a la familia</div>'}
       ${r?`<div class="box" style="margin-top:14px;display:flex;gap:12px;align-items:center"><span style="font-size:28px">${esc(r.emoji)}</span><div style="flex:1"><b style="font-size:14px">${esc(r.name)}</b><div class="bar" style="margin-top:6px"><i style="width:${Math.min(100,reunidas()/r.target*100)}%;background:var(--gold)"></i></div></div><b class="num" style="font-size:14px">${S.pts.emoji} ${reunidas()}/${r.target}</b></div>`:''}
     </section>
@@ -994,8 +1017,10 @@ const choreKey=c=>(c.freq==='semanal'?'S'+ymd(monday(new Date())):hoyK())+'|'+c.
 const DIAS_SEM=[[1,'Lun','Lunes'],[2,'Mar','Martes'],[3,'Mié','Miércoles'],[4,'Jue','Jueves'],[5,'Vie','Viernes'],[6,'Sáb','Sábado'],[0,'Dom','Domingo']];
 const diasDe=c=>c.freq==='diaria'?[0,1,2,3,4,5,6]:c.freq==='dias'?(c.dias||[]):[];
 const textoDias=c=>{const ds=diasDe(c);const k=DIAS_SEM.filter(x=>ds.includes(x[0]));return k.length===1?'Cada '+k[0][2].toLowerCase():k.map(x=>x[1]).join(', ')};
-// dibujos propios: no existe un emoji para estas tres tareas
+// dibujos propios: no existe un emoji claro para estas tareas
 const DIBUJOS={
+  'ic:lavadora':'<rect x="4" y="2" width="24" height="28" rx="3.5" fill="#eef3f7" stroke="#7f93a6" stroke-width="1.5"/><path d="M4.700 9h22.600" stroke="#7f93a6" stroke-width="1.5"/><circle cx="23.500" cy="5.700" r="1.500" fill="#e0703c"/><rect x="7.500" y="4.700" width="8" height="2" rx="1" fill="#7f93a6"/><circle cx="16" cy="19" r="8" fill="#7f93a6"/><circle cx="16" cy="19" r="6" fill="#cfeaf8"/><path d="M10 19c2-2 4 2 6 0s4-2 6 0a6 6 0 0 1-12 0z" fill="#3f9bd6"/><circle cx="14" cy="15.500" r="1.200" fill="#fff"/><circle cx="18" cy="16" r=".9" fill="#fff"/>',
+  'ic:biblia':'<path d="M8 2h17a2 2 0 0 1 2 2v26H8a4 4 0 0 1-4-4V6a4 4 0 0 1 4-4z" fill="#8a4b2a"/><path d="M8 23.500h19v5H8a2.500 2.500 0 0 1 0-5z" fill="#fbf3df"/><path d="M8 26h18" stroke="#cdbb95"/><path d="M20 23.500h3.500V32l-1.750-1.500L20 32z" fill="#cf3f3f"/><path d="M14.500 5.500h3v4h4v3h-4v8h-3v-8h-4v-3h4z" fill="#f7cf5a"/>',
   'ic:cepillo':'<g transform="rotate(-40 16 16)"><rect x="13.5" y="17" width="5" height="14" rx="2.5" fill="#a4632f"/><rect x="9" y="1" width="14" height="18" rx="7" fill="#c9824a"/><rect x="11.5" y="3.5" width="9" height="13" rx="4.5" fill="#f6d9bb"/><g fill="#5b3a21"><circle cx="14" cy="7" r="1"/><circle cx="18" cy="7" r="1"/><circle cx="14" cy="10" r="1"/><circle cx="18" cy="10" r="1"/><circle cx="14" cy="13" r="1"/><circle cx="18" cy="13" r="1"/></g></g>',
   'ic:desodorante':'<path d="M10 11V8a6 6 0 0 1 12 0v3z" fill="#f4f7fa" stroke="#8fa3b5"/><rect x="8" y="11" width="16" height="4" rx="1" fill="#8fa3b5"/><rect x="7" y="14" width="18" height="17" rx="3.5" fill="#3f9bd6"/><rect x="7" y="19" width="18" height="7" fill="#d9effb"/><path d="M16 20c-2 2-2 4 0 5 2-1 2-3 0-5z" fill="#2f9e7a"/>',
   'ic:pijama':'<path d="M11 2 3 6l2 7 4-1v7h14v-7l4 1 2-7-8-4-5 4z" fill="#7d8ff0"/><path d="M9 20h14l1 11h-6l-2-7-2 7H8z" fill="#5f70d6"/><path d="M11 2l5 6 5-6-5 3z" fill="#dfe4ff"/><path d="M13.5 12a3 3 0 1 0 4 3.6 2.6 2.6 0 0 1-4-3.6z" fill="#ffe08a"/><g fill="#ffe08a"><circle cx="20" cy="11" r=".9"/><circle cx="12" cy="24" r=".9"/><circle cx="20.500" cy="26" r=".9"/></g>'};
@@ -1036,7 +1061,7 @@ function vistaPersona(k){
   V().innerHTML=`<div class="solo"><div class="solo-top" style="background:${SOFT(k.color)}"><button class="ib" id="volver" aria-label="Volver a toda la familia">${ic('left')}</button>${avatar(k,68)}
       <div class="solo-n"><h1>${esc(k.name)}</h1><div class="sub num">${avance(ok,cs.length)}</div></div>
       <div class="row" style="gap:8px">${ra>1?`<span class="badge fire">🔥 ${ra} días</span>`:''}<span class="badge num">${S.pts.emoji} ${k.points}</span><button class="btn" id="addC">${ic('plus')}<span>Tarea</span></button></div></div>
-    <div class="bar" style="height:14px;margin:14px 0 18px"><i style="width:${cs.length?ok/cs.length*100:0}%;background:${k.color}"></i></div>
+    <div class="bar" style="height:14px;margin:14px 0 18px"><i style="width:${cs.length?ok/cs.length*100:0}%;background:${VISIBLE(k.color)}"></i></div>
     ${htmlTareas(cs,otras)}</div>`;
   conectarHogar(); $('#volver').onclick=()=>history.state?.persona?history.back():cerrarPersona();
 }
@@ -1047,7 +1072,7 @@ function tarjetaPersona(k){
   const sigue=momentos.flatMap(x=>x.g).find(c=>!lista(c));
   return `<button class="card rp" data-per="${k.id}" aria-label="${esc(k.name)}: ${ok} de ${cs.length} tareas listas. Ver sus tareas">
     <span class="rp-top">${avatar(k,56)}<span class="rp-n"><b>${esc(k.name)}</b><span class="sub num">${cs.length?`${avance(ok,cs.length)}`:choresDe(k).length?'Hoy no tiene tareas':'Sin tareas todavía'}</span></span>${ic('right','muted')}</span>
-    ${cs.length?`<span class="bar"><i style="width:${ok/cs.length*100}%;background:${k.color}"></i></span>
+    ${cs.length?`<span class="bar"><i style="width:${ok/cs.length*100}%;background:${VISIBLE(k.color)}"></i></span>
     <span class="rp-m">${momentos.map(x=>`<span class="badge num ${x.n===x.g.length?'lista':''}">${x.e} ${x.l} ${x.n===x.g.length?'✓':`${x.n}/${x.g.length}`}</span>`).join('')}</span>
     <span class="rp-s">${todo?'🎉 <b>¡Todo listo por hoy!</b>':`<span class="muted">Sigue:</span> ${icono(sigue.icon)} <b>${esc(sigue.title)}</b>`}</span>`:''}
     <span class="rp-p"><span class="badge num">${S.pts.emoji} ${k.points} ${esc(S.pts.name.toLowerCase())}</span>${ra>1?`<span class="badge fire">🔥 ${ra} días</span>`:''}</span></button>`;
@@ -1126,7 +1151,7 @@ function toggleChore(id){
   if(r&&antes<r.target&&reunidas()>=r.target){celebrar('¡Lo lograron juntos!',`Premio: ${r.name}`);return}
   const cs=choresHoy(k); if(S.done[key]&&cs.every(x=>S.done[choreKey(x)])) celebrar(`¡Gracias, ${k.name}!`,'Cuidaste nuestro hogar hoy');
 }
-const ICONOS_T=[['🛏️','Cama'],['🪥','Dientes'],['ic:cepillo','Cepillar cabello'],['🧴','Skincare'],['ic:desodorante','Desodorante'],['💊','Vitaminas'],['ic:pijama','Pijama'],['👕','Ropa'],['🚿','Ducha'],['🚽','Taza de baño'],['🧸','Juguetes'],['🪁','Juego libre'],['🎲','Juegos de mesa'],['⚽','Deporte'],['🏊','Piscina'],['🎨','Arte'],['📚','Leer o estudiar'],['🎒','Mochila'],['📱','Teléfono'],['📺','Televisión'],['🥣','Desayuno'],['🍳','Cocinar'],['🍽️','Mesa y loza'],['🧽','Limpiar'],['🧹','Barrer'],['🧺','Ropa sucia'],['🗑️','Basura'],['🪴','Plantas'],['🐶','Mascota'],['✨','Otra']];
+const ICONOS_T=[['🛏️','Cama'],['🪥','Dientes'],['ic:cepillo','Cepillar cabello'],['🧴','Skincare'],['ic:desodorante','Desodorante'],['💊','Vitaminas'],['💉','Inyección'],['💧','Hidratación'],['ic:pijama','Pijama'],['👕','Ropa'],['🚿','Ducha'],['🚽','Taza de baño'],['🧸','Juguetes'],['🪁','Juego libre'],['🎲','Juegos de mesa'],['⚽','Deporte'],['🏋️','Pesas'],['🥋','Arte marcial'],['🏊','Piscina'],['🎨','Arte'],['📚','Leer o estudiar'],['🎒','Mochila'],['💼','Trabajar'],['ic:biblia','Biblia'],['⛪','Iglesia'],['📱','Teléfono'],['📺','Televisión'],['🥣','Desayuno'],['🍳','Cocinar'],['🍲','Comida'],['🍽️','Mesa y loza'],['🧽','Limpiar'],['🧹','Barrer'],['🧺','Ropa sucia'],['ic:lavadora','Lavadora'],['🗑️','Basura'],['🪴','Plantas'],['🐶','Mascota'],['✨','Otra']];
 // la misma tarea (nombre, momento y días) en otros integrantes, una por persona
 const mismaTarea=(a,b)=>String(a.title).trim().toLowerCase()===String(b.title).trim().toLowerCase()&&a.momento===b.momento&&a.freq===b.freq&&diasDe(a).join()===diasDe(b).join();
 const hermanas=c=>todos().filter(p=>p.id!==c.who).map(p=>S.chores.find(y=>y.who===p.id&&mismaTarea(y,c))).filter(Boolean);
@@ -1447,7 +1472,9 @@ function formPersona(p){
   const nuevo=!p.id; const x=Object.assign({name:'',color:COLORS[S.profiles.length%COLORS.length],kid:false,emoji:'',cumple:''},p);
   openDialog(`<h3 id="dlg-t">${nuevo?'Nuevo integrante':'Editar integrante'}</h3>
     <label class="f">Nombre<input id="nm" value="${esc(x.name)}" autofocus></label>
-    <div class="f">Color<div class="row">${COLORS.map(c=>`<button type="button" class="sw ${c===x.color?'on':''}" data-col="${c}" aria-pressed="${c===x.color}" style="background:${c}" aria-label="Color ${COLOR_NOM[COLORS.indexOf(c)]}"></button>`).join('')}</div></div>
+    <div class="f">Color<div class="row">${COLORS.map(c=>`<button type="button" class="sw ${c===x.color?'on':''}" data-col="${c}" aria-pressed="${c===x.color}" style="background:${c}" aria-label="Color ${COLOR_NOM[COLORS.indexOf(c)]}"></button>`).join('')}<button type="button" class="sw mas" id="mas" aria-controls="rueda" aria-label="Más colores: abrir la rueda" title="Más colores"></button></div>
+      <div class="rueda" id="rueda" hidden><div class="rueda-c" id="rc" role="slider" tabindex="0" aria-label="Rueda de colores. Izquierda y derecha cambian el color; arriba y abajo, la intensidad" aria-valuemin="0" aria-valuemax="359"><i></i></div>
+        <div class="rueda-d"><span id="rc-ver"></span><label>Oscuro o claro<input type="range" id="rv" min="20" max="100"></label></div></div></div>
     <div class="f">Ícono (ayuda a los niños a encontrarse)<div class="av-ele"><span id="av-ver"></span><button type="button" class="btn sec sm" id="av-ini">Usar la inicial</button></div>
       <div class="pick" role="group" aria-label="Categorías de íconos">${AVATARES.map(([n],i)=>`<button type="button" class="txt" data-cat="${i}">${n}</button>`).join('')}</div>
       <div class="av-g" id="av-g"></div></div>
@@ -1455,8 +1482,20 @@ function formPersona(p){
     <label class="check"><input id="kd" type="checkbox" ${x.kid?'checked':''}> Es niño o niña (tiene mesada)</label>
     <div class="acts">${nuevo?'':`<button class="btn ghost izq" data-del style="color:var(--danger)">${ic('trash')} Borrar</button>`}<button class="btn sec" data-c>Cancelar</button><button class="btn" data-ok>Guardar</button></div>`,
   d=>{let color=x.color,emoji=x.emoji||'';
-    d.querySelectorAll('.sw').forEach(b=>b.onclick=()=>{color=b.dataset.col;d.querySelectorAll('.sw').forEach(y=>y.classList.toggle('on',y===b));ver()});
-    const nom=d.querySelector('#nm'), ver=()=>{d.querySelector('#av-ver').innerHTML=avatar({name:nom.value.trim()||'?',color,emoji},64);d.querySelector('#av-ini').style.visibility=emoji?'':'hidden';
+    const rc=d.querySelector('#rc'),rv=d.querySelector('#rv'),rueda=d.querySelector('#rueda'),mas=d.querySelector('#mas');let [h,s,v]=HSV(color);
+    const pintarC=()=>{const libre=!COLORS.includes(color);d.querySelectorAll('[data-col]').forEach(y=>{y.classList.toggle('on',y.dataset.col===color);y.setAttribute('aria-pressed',y.dataset.col===color)});mas.classList.toggle('on',libre);mas.setAttribute('aria-expanded',!rueda.hidden);
+      const a=h*Math.PI/180,i=rc.firstElementChild;i.style.left=50+50*s*Math.sin(a)+'%';i.style.top=50-50*s*Math.cos(a)+'%';i.style.background=color;
+      rc.setAttribute('aria-valuenow',Math.round(h)%360);rc.setAttribute('aria-valuetext',`Tono ${Math.round(h)%360}, intensidad ${Math.round(s*100)} %`);
+      rv.value=Math.round(v*100);rv.style.background=`linear-gradient(90deg,${DE_HSV(h,s,.2)},${DE_HSV(h,s,1)})`;ver()};
+    const elegir=()=>{color=DE_HSV(h,s,v);pintarC()};
+    d.querySelectorAll('[data-col]').forEach(b=>b.onclick=()=>{color=b.dataset.col;[h,s,v]=HSV(color);pintarC()});
+    mas.onclick=()=>{rueda.hidden=!rueda.hidden;pintarC();if(!rueda.hidden)rueda.scrollIntoView({block:'nearest'})};
+    const mover=e=>{const b=rc.getBoundingClientRect(),x=(e.clientX-b.left)/b.width*2-1,y=(e.clientY-b.top)/b.height*2-1;s=Math.min(1,Math.hypot(x,y));if(s>.02)h=(Math.atan2(x,-y)*180/Math.PI+360)%360;elegir()};
+    rc.onpointerdown=e=>{if(e.button)return;rc.setPointerCapture(e.pointerId);if(v<.35)v=.9;mover(e)};
+    rc.onpointermove=e=>{if(rc.hasPointerCapture(e.pointerId))mover(e)};
+    rc.onkeydown=e=>{const k={ArrowRight:[5,0],ArrowLeft:[-5,0],ArrowUp:[0,.05],ArrowDown:[0,-.05]}[e.key];if(!k)return;e.preventDefault();h=(h+k[0]+360)%360;s=Math.max(0,Math.min(1,s+k[1]));elegir()};
+    rv.oninput=()=>{v=rv.value/100;elegir()};
+    const nom=d.querySelector('#nm'), ver=()=>{d.querySelector('#av-ver').innerHTML=d.querySelector('#rc-ver').innerHTML=avatar({name:nom.value.trim()||'?',color,emoji},64);d.querySelector('#av-ini').style.visibility=emoji?'':'hidden';
       d.querySelectorAll('[data-e]').forEach(y=>{const on=y.dataset.e===emoji;y.classList.toggle('on',on);y.setAttribute('aria-pressed',on)})};
     const cat=n=>{d.querySelectorAll('[data-cat]').forEach(y=>{y.classList.toggle('on',+y.dataset.cat===n);y.setAttribute('aria-pressed',+y.dataset.cat===n)});
       d.querySelector('#av-g').innerHTML=AVATARES[n][1].map(([e,l])=>`<button type="button" data-e="${e}" aria-label="${l}" title="${l}">${e}</button>`).join('');
@@ -1464,6 +1503,7 @@ function formPersona(p){
     d.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>cat(+b.dataset.cat));
     d.querySelector('#av-ini').onclick=()=>{emoji='';ver()}; nom.oninput=ver;
     cat(Math.max(0,AVATARES.findIndex(([,l])=>l.some(([e])=>e===emoji))));
+    rueda.hidden=COLORS.includes(color); pintarC();
     d.querySelector('[data-c]').onclick=closeDialog;
     if(!nuevo) d.querySelector('[data-del]').onclick=()=>{
       if(S.profiles.length<2){toast('Debe quedar al menos un integrante.');return}

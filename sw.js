@@ -1,5 +1,5 @@
 // Nido: permite abrir la app sin internet. Guarda una copia de los archivos de la app.
-const VERSION = 'nido-v15';
+const VERSION = 'nido-v16';
 const ARCHIVOS = ['./', './index.html', './manifest.webmanifest', './icono-192.png', './icono-512.png', './icono-maskable-512.png'];
 
 self.addEventListener('install', e => {
